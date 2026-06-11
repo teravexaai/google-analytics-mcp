@@ -51,6 +51,11 @@ docs.metadata
 env/
 venv/
 .venv/
+.venv*/
+
+# CDK
+infra/cdk.out/
+cdk.out/
 
 # pyenv
 .python-version

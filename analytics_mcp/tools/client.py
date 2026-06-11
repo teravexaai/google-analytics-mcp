@@ -15,12 +15,15 @@
 """Client initialization for the Google Analytics APIs."""
 
 import contextlib
+import contextvars
 import subprocess
 import threading
 from importlib import metadata
+from typing import Optional
 from unittest.mock import patch
 
 import google.auth
+from google.auth.credentials import Credentials
 from google.analytics import (
     admin_v1beta,
     data_v1beta,
@@ -55,6 +58,27 @@ _READ_ONLY_ANALYTICS_SCOPE = (
 _client_lock = threading.Lock()
 _CREDENTIALS = None
 
+# Per-request credentials, used by the remote (HTTP/OAuth) server so that each
+# request queries Google Analytics as the authenticated end user rather than a
+# single shared identity. When unset (the default, e.g. the local stdio
+# server), credential resolution falls back to Application Default Credentials.
+#
+# A ContextVar is used instead of a global so that concurrent requests handled
+# by the same process never see each other's credentials.
+_request_credentials: contextvars.ContextVar[Optional[Credentials]] = (
+    contextvars.ContextVar("ga_request_credentials", default=None)
+)
+
+
+def set_request_credentials(credentials: Optional[Credentials]) -> None:
+    """Sets the Google credentials to use for the current request context.
+
+    The remote server calls this (per request) with credentials built from the
+    authenticated user's OAuth access token. Passing ``None`` clears the
+    override so resolution falls back to Application Default Credentials.
+    """
+    _request_credentials.set(credentials)
+
 
 @contextlib.contextmanager
 def prevent_stdio_inheritance():
@@ -77,7 +101,17 @@ def prevent_stdio_inheritance():
 
 def _get_credentials():
     global _CREDENTIALS
-    # Expected to be called under _client_lock
+    # Expected to be called under _client_lock.
+    #
+    # Prefer per-request credentials when present (remote/OAuth server) so the
+    # API call is made as the authenticated user. These are not cached in the
+    # process-wide _CREDENTIALS global, which would leak one user's credentials
+    # to other requests.
+    request_credentials = _request_credentials.get()
+    if request_credentials is not None:
+        return request_credentials
+
+    # Fall back to Application Default Credentials (local stdio server).
     if _CREDENTIALS is None:
         with prevent_stdio_inheritance():
             _CREDENTIALS, _ = google.auth.default(

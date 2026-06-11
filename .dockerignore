@@ -1,0 +1,37 @@
+# Keep the Lambda image (and CDK asset bundling) small and reproducible.
+# The image only needs analytics_mcp/ and requirements-remote.txt.
+
+# Virtualenvs (local dev + CDK)
+.venv*
+**/.venv*
+venv/
+env/
+
+# VCS and CI
+.git
+.github
+
+# Infra tooling is never needed inside the image (CDK app, node_modules,
+# synth output). Excluding the whole directory keeps asset staging fast.
+infra/
+cdk.out
+node_modules
+**/node_modules
+
+# Python caches and build artifacts
+**/__pycache__
+**/*.pyc
+.nox
+.coverage
+*.egg-info
+build/
+dist/
+
+# Tests and docs are not needed at runtime
+tests/
+docs/
+
+# Editor/OS cruft
+.DS_Store
+.idea
+.vscode

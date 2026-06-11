@@ -1,0 +1,28 @@
+# Dependencies for the remote (HTTP + OAuth) MCP server.
+#
+# Used by the Lambda container image (see Dockerfile) and for running
+# `analytics_mcp.remote_server` locally. This is intentionally separate from
+# pyproject.toml: the remote server uses FastMCP instead of google-adk, and
+# adds OAuth-proxy storage and a web server.
+#
+# Pinned to versions verified against the implementation
+# (fastmcp 3.4.2 / py-key-value-aio 0.4.5).
+
+# Google Analytics API clients (same versions as pyproject.toml).
+google-analytics-data==0.23.0
+google-analytics-admin==0.30.0
+google-auth~=2.40
+
+# MCP server framework with the GoogleProvider OAuth proxy + Streamable HTTP.
+fastmcp==3.4.2
+
+# OAuth-proxy persistent storage: Redis protocol store (Valkey-compatible)
+# + encryption-at-rest wrapper.
+py-key-value-aio[redis]==0.4.5
+cryptography>=44,<49
+
+# ASGI server (run behind the AWS Lambda Web Adapter).
+uvicorn>=0.34,<1
+
+# AWS SDK for reading secrets from Secrets Manager at startup.
+boto3>=1.34
